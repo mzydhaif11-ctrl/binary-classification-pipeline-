@@ -1,23 +1,42 @@
 from setuptools import setup, find_packages
 
+with open('README.md', encoding='utf-8') as f:
+    long_description = f.read()
+
 setup(
     name='bcpipeline',
     version='0.1.0',
     author='Mazyad Alrashidi',
     author_email='mzydhaif11@gmail.com',
     description='Binary Classification Pipeline with feature engineering and ensemble methods',
-    long_description=open('README.md').read(),
+    long_description=long_description,
     long_description_content_type='text/markdown',
-    url='https://github.com/mazyad-alrashidi/binary-classification-pipeline',
-    packages=find_packages(),
+    url='https://github.com/mzydhaif11-ctrl/binary-classification-pipeline-',
+    project_urls={
+        'Source': 'https://github.com/mzydhaif11-ctrl/binary-classification-pipeline-',
+        'Bug Tracker': 'https://github.com/mzydhaif11-ctrl/binary-classification-pipeline-/issues',
+    },
+    packages=find_packages(exclude=['tests', 'tests.*']),
     python_requires='>=3.8',
     install_requires=[
         'numpy>=1.21',
         'pandas>=1.3',
         'scikit-learn>=1.0',
+        'joblib>=1.0',
     ],
+    license='MIT',
+    keywords=['machine-learning', 'classification', 'ensemble', 'scikit-learn', 'pipeline'],
     classifiers=[
+        'Development Status :: 3 - Alpha',
+        'Intended Audience :: Developers',
+        'Intended Audience :: Science/Research',
+        'Topic :: Scientific/Engineering :: Artificial Intelligence',
         'Programming Language :: Python :: 3',
+        'Programming Language :: Python :: 3.8',
+        'Programming Language :: Python :: 3.9',
+        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
         'License :: OSI Approved :: MIT License',
         'Operating System :: OS Independent',
     ],
