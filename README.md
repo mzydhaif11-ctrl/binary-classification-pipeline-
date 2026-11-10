@@ -1,136 +1,63 @@
+# Binary Classification Pipeline
 
-<div align="center">
+A small scikit-learn package for training and evaluating binary classifiers on
+numeric, tabular data. The package compares logistic regression, SVM, random
+forest, gradient boosting, and soft voting with stratified cross-validation.
+It then retains the candidate with the best macro-F1 score.
 
-# 🚀 Binary Classification Pipeline
+This project does not train or run a language model.
 
-### End-to-end ML pipeline with feature engineering & ensemble methods
+## Installation
 
-[![PyPI](https://img.shields.io/pypi/v/bcpipeline?style=for-the-badge&logo=pypi&logoColor=white)](https://pypi.org/project/bcpipeline/)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=for-the-badge&logo=python&logoColor=white)](#)
-[![License](https://img.shields.io/badge/License-MIT-emerald?style=for-the-badge)](#license)
-[![Stars](https://img.shields.io/github/stars/mzydhaif11-ctrl/binary-classification-pipeline-?style=for-the-badge&label=⭐%20Star&color=%23FF69B4)](https://github.com/mzydhaif11-ctrl/binary-classification-pipeline-)
-
-<br>
-
-<a href="#installation"><img src="https://img.shields.io/badge/pip%20install-bcpipeline-%23FFD700?style=for-the-badge&logo=pypi&logoColor=black" alt="Install"/></a>
-
-</div>
-
----
-
-<div align="center">
-
-> *"One line to install. One class to classify."*
-
-</div>
-
----
-
-## 📦 Installation
-
-<div align="center">
+Install from a local clone:
 
 ```bash
-pip install bcpipeline
+python -m pip install .
 ```
 
-</div>
+## Quick start
 
----
+```python
+from bcpipeline import BinaryClassifier
 
-## ⚡ Usage
+model = BinaryClassifier(cv=5, random_state=42)
+cv_results = model.fit(X, y)
+predictions = model.predict(X_new)
+metrics = model.evaluate()
 
-<div align="center">
+print(model.best_name_)
+print(cv_results)
+print(metrics)
+```
 
-| Step | Code | Result |
-|------|------|--------|
-| ① Import | `from bcpipeline import BinaryClassifier` | ✅ Ready |
-| ② Initialize | `clf = BinaryClassifier()` | ✅ Configured |
-| ③ Train | `clf.fit(X, y)` | 🏆 Best model selected |
-| ④ Predict | `clf.predict(X_new)` | 🎯 Predictions ready |
-| ⑤ Evaluate | `clf.evaluate()` | 📊 Full metrics |
+`X` should be a pandas DataFrame or a two-dimensional array of numeric
+features. `y` must contain exactly two classes, with enough examples in each
+class for the requested cross-validation folds. Missing feature values are
+imputed with the median. The evaluation metrics include accuracy, macro F1,
+and a per-class classification report.
 
-</div>
+## Feature engineering
 
----
+By default, the pipeline adds an interaction and ratio for the first two
+features, plus squared terms for every feature. To choose the interaction pair,
+pass two column names:
 
-## 💎 Features
+```python
+model = BinaryClassifier(pair=("age", "income"))
+```
 
-<table>
-<tr>
-<td width="40">🔧</td>
-<td><strong>Feature Engineering</strong></td>
-<td align="right"><code>Interaction · Ratio · Squared</code></td>
-</tr>
-<tr>
-<td>🤖</td>
-<td><strong>Multi-Model Comparison</strong></td>
-<td align="right"><code>LR · SVM · RF · GBM</code></td>
-</tr>
-<tr>
-<td>⚙️</td>
-<td><strong>Hyperparameter Tuning</strong></td>
-<td align="right"><code>Grid Search + 5-fold CV</code></td>
-</tr>
-<tr>
-<td>🎯</td>
-<td><strong>Ensemble Voting</strong></td>
-<td align="right"><code>Soft voting top 3 models</code></td>
-</tr>
-<tr>
-<td>📈</td>
-<td><strong>Threshold Optimization</strong></td>
-<td align="right"><code>Optimal decision boundary</code></td>
-</tr>
-</table>
+## Other methods
 
----
+- `predict_proba(X)` returns the fitted model's class probabilities.
+- `feature_importance()` estimates permutation importance on the held-out test
+  split.
+- `save(path)` saves the fitted scikit-learn pipeline.
+- `BinaryClassificationEngine` remains available as a compatibility alias for
+  `BinaryClassifier`.
 
-## 📊 Performance
+## Scope and evaluation
 
-<div align="center">
-
-| Model | Accuracy | Status |
-|-------|----------|--------|
-| Logistic Regression | ~95% | 🟡 Good |
-| SVM (RBF) | ~90% | 🟡 Moderate |
-| Random Forest | ~100% | 🟢 Excellent |
-| Gradient Boosting | ~100% | 🟢 Excellent |
-| **Ensemble** | **100%** | 🌟 Outstanding |
-
-</div>
-
----
-
-## 🛠️ Tech Stack
-
-<div align="center">
-
-| Category | Tools |
-|----------|-------|
-| Language | <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" /> |
-| ML Framework | <img src="https://img.shields.io/badge/Scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" /> |
-| Data Processing | <img src="https://img.shields.io/badge/Pandas-150458?style=flat-square&logo=pandas&logoColor=white" /> |
-| Visualization | <img src="https://img.shields.io/badge/Matplotlib-11557C?style=flat-square&logo=matplotlib&logoColor=white" /> |
-
-</div>
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-
-### Made with ❤️ by [Mazyad Alrashidi](https://github.com/mzydhaif11-ctrl)
-
-🇸🇦 Riyadh, Saudi Arabia
-
----
-
-⭐ **If you find this useful, give it a star!**
-
-</div>
+The classifier is intended for numeric tabular data. It does not process
+documents or natural-language text. Model quality depends on the dataset and
+should be measured on representative held-out data; no fixed accuracy is
+promised by this package.
