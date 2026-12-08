@@ -29,6 +29,9 @@ setup(
         "scikit-learn>=1.0",
         "joblib>=1.0",
     ],
+    extras_require={
+        "test": ["pytest>=7.0"],
+    },
     license="MIT",
     keywords=["machine-learning", "classification", "scikit-learn", "pipeline"],
     classifiers=[
@@ -42,7 +45,6 @@ setup(
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
-        "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
     ],
 )

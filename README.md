@@ -61,3 +61,23 @@ The classifier is intended for numeric tabular data. It does not process
 documents or natural-language text. Model quality depends on the dataset and
 should be measured on representative held-out data; no fixed accuracy is
 promised by this package.
+
+## Optional grid search
+
+```python
+clf = BinaryClassifier(cv=5, grid_search=True)
+clf.fit(X, y)
+
+print(clf.grid_results_)
+print(clf.decision_threshold_)
+```
+
+## Trained model example
+
+```bash
+python examples/train_breast_cancer.py
+```
+
+This exports a fitted breast-cancer pipeline and its metrics under
+[`models/`](/workspaces/binary-classification-pipeline-/models). See
+[MODELS.md](/workspaces/binary-classification-pipeline-/MODELS.md).

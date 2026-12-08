@@ -1,6 +1,7 @@
 """Tabular binary classification with preprocessing and model selection."""
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier, VotingClassifier
@@ -8,7 +9,13 @@ from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, f1_score
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.model_selection import (
+    GridSearchCV,
+    StratifiedKFold,
+    cross_val_predict,
+    cross_val_score,
+    train_test_split,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -55,17 +62,30 @@ class FeatureAdder(BaseEstimator, TransformerMixin):
 class BinaryClassifier:
     """Compare binary classifiers and retain the best cross-validated model."""
 
-    def __init__(self, random_state=42, pair=None, cv=5, n_jobs=-1):
+    def __init__(
+        self,
+        random_state=42,
+        pair=None,
+        cv=5,
+        n_jobs=-1,
+        grid_search=False,
+    ):
         if cv < 2:
             raise ValueError("cv must be at least 2.")
+        if n_jobs == 0:
+            raise ValueError("n_jobs cannot be zero.")
 
         self.random_state = random_state
         self.pair = pair
         self.cv = cv
         self.n_jobs = n_jobs
+        self.grid_search = grid_search
         self.cv_results_ = {}
+        self.grid_results_ = {}
         self.best_name_ = None
         self.model_ = None
+        self.classes_ = None
+        self.decision_threshold_ = 0.5
 
     def _preprocessor(self):
         return [
@@ -88,6 +108,43 @@ class BinaryClassifier:
             ),
             "GBM": GradientBoostingClassifier(random_state=random_state),
         }
+
+    @staticmethod
+    def _param_grids():
+        return {
+            "LR": {
+                "clf__C": [0.1, 1.0, 10.0],
+                "clf__solver": ["lbfgs"],
+            },
+            "SVM": {
+                "clf__C": [0.1, 1.0, 10.0],
+                "clf__gamma": ["scale", "auto"],
+            },
+            "RF": {
+                "clf__n_estimators": [100, 200],
+                "clf__max_depth": [None, 5, 10],
+            },
+            "GBM": {
+                "clf__n_estimators": [50, 100],
+                "clf__learning_rate": [0.05, 0.1],
+            },
+        }
+
+    def _find_threshold(self, y, probabilities):
+        thresholds = np.unique(probabilities)
+        thresholds = np.concatenate(([0.0], thresholds, [1.0]))
+        positive = y == self.classes_[1]
+        best_threshold = 0.5
+        best_score = -1.0
+
+        for threshold in thresholds:
+            predictions = probabilities >= threshold
+            score = f1_score(positive, predictions, average="binary", zero_division=0)
+            if score > best_score:
+                best_score = score
+                best_threshold = float(threshold)
+
+        return best_threshold
 
     @staticmethod
     def _validate_data(X, y):
@@ -142,21 +199,52 @@ class BinaryClassifier:
             n_splits=self.cv, shuffle=True, random_state=self.random_state
         )
         self.cv_results_ = {}
+        self.grid_results_ = {}
         for name, model in candidates.items():
-            scores = cross_val_score(
-                model,
-                X_train,
-                y_train,
-                cv=folds,
-                scoring="f1_macro",
-                n_jobs=self.n_jobs,
-            )
-            self.cv_results_[name] = (scores.mean(), scores.std())
+            if self.grid_search and name != "ENSEMBLE":
+                search = GridSearchCV(
+                    model,
+                    self._param_grids()[name],
+                    cv=folds,
+                    scoring="f1_macro",
+                    n_jobs=self.n_jobs,
+                    refit=True,
+                )
+                search.fit(X_train, y_train)
+                candidates[name] = search.best_estimator_
+                scores = search.cv_results_["mean_test_score"]
+                stds = search.cv_results_["std_test_score"]
+                best_index = search.best_index_
+                score_mean = float(scores[best_index])
+                score_std = float(stds[best_index])
+                self.grid_results_[name] = search.best_params_
+            else:
+                scores = cross_val_score(
+                    model,
+                    X_train,
+                    y_train,
+                    cv=folds,
+                    scoring="f1_macro",
+                    n_jobs=self.n_jobs,
+                )
+                score_mean = float(scores.mean())
+                score_std = float(scores.std())
+            self.cv_results_[name] = (score_mean, score_std)
 
         self.best_name_ = max(
             self.cv_results_, key=lambda name: self.cv_results_[name][0]
         )
         self.model_ = clone(candidates[self.best_name_]).fit(X_train, y_train)
+        self.classes_ = np.asarray(self.model_.classes_)
+        positive_probability = cross_val_predict(
+            candidates[self.best_name_],
+            X_train,
+            y_train,
+            cv=folds,
+            method="predict_proba",
+            n_jobs=self.n_jobs,
+        )[:, 1]
+        self.decision_threshold_ = self._find_threshold(y_train, positive_probability)
         return self.cv_results_
 
     def _require_fitted(self):
@@ -165,7 +253,14 @@ class BinaryClassifier:
 
     def predict(self, X):
         self._require_fitted()
-        return self.model_.predict(pd.DataFrame(X))
+        X = pd.DataFrame(X)
+        probabilities = self.model_.predict_proba(X)[:, 1]
+        predictions = np.where(
+            probabilities >= self.decision_threshold_,
+            self.classes_[1],
+            self.classes_[0],
+        )
+        return predictions
 
     def predict_proba(self, X):
         self._require_fitted()
@@ -173,7 +268,12 @@ class BinaryClassifier:
 
     def evaluate(self):
         self._require_fitted()
-        predictions = self.model_.predict(self.X_test_)
+        probabilities = self.model_.predict_proba(self.X_test_)[:, 1]
+        predictions = np.where(
+            probabilities >= self.decision_threshold_,
+            self.classes_[1],
+            self.classes_[0],
+        )
         return {
             "model": self.best_name_,
             "accuracy": accuracy_score(self.y_test_, predictions),
